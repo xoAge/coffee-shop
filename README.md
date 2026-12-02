@@ -1,6 +1,6 @@
 # Coffee Shop - микросервисы на Spring Boot и Apache Kafka
 
-![CI](https://github.com/xoAge/coffee-shop/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/xoAge/coffee-shop/actions/workflows/ci.yml)
 
 Учебный проект: два микросервиса, которые обмениваются событиями через Apache Kafka. 
 Клиент заказывает кофе в **order-service**, бариста в **barista-service** его готовит, а статус заказа проходит путь `NEW → PREPARING → READY`. Сервисы не вызывают друг друга напрямую и не делят базу данных: они общаются только событиями.
