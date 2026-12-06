@@ -22,13 +22,16 @@ public class OutboxRelay {
     private final OutboxRepository outboxRepository;
     private final KafkaTemplate<String, Object> kafkaTemplate;
     private final ObjectMapper objectMapper;
+    private final OutboxMetrics metrics;
 
     public OutboxRelay(OutboxRepository outboxRepository,
                        KafkaTemplate<String, Object> kafkaTemplate,
-                       ObjectMapper objectMapper) {
+                       ObjectMapper objectMapper,
+                       OutboxMetrics metrics) {
         this.outboxRepository = outboxRepository;
         this.kafkaTemplate = kafkaTemplate;
         this.objectMapper = objectMapper;
+        this.metrics = metrics;
     }
 
     @Scheduled(fixedDelayString = "${outbox.poll-interval-ms}")
@@ -42,6 +45,7 @@ public class OutboxRelay {
                                 objectMapper.readTree(event.getPayload()))
                         .get(10, TimeUnit.SECONDS);
             } catch (Exception e) {
+                metrics.publishFailed();
                 log.warn("Kafka недоступна, событие {} отправим позже: {}", event.getId(), e.getMessage());
                 return;
             }

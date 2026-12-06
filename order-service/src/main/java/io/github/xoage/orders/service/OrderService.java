@@ -22,13 +22,16 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final OutboxRepository outboxRepository;
     private final ObjectMapper objectMapper;
+    private final OrderMetrics orderMetrics;
 
     public OrderService(OrderRepository orderRepository,
                         OutboxRepository outboxRepository,
-                        ObjectMapper objectMapper) {
+                        ObjectMapper objectMapper,
+                        OrderMetrics orderMetrics) {
         this.orderRepository = orderRepository;
         this.outboxRepository = outboxRepository;
         this.objectMapper = objectMapper;
+        this.orderMetrics = orderMetrics;
     }
 
     @Transactional
@@ -41,6 +44,7 @@ public class OrderService {
                 KafkaTopicsConfig.ORDERS_CREATED,
                 objectMapper.writeValueAsString(event)));
         log.info("Заказ {} создан, событие записано в outbox", order.getId());
+        orderMetrics.statusReached(order.getStatus());
 
         return order;
     }
@@ -50,6 +54,7 @@ public class OrderService {
         orderRepository.findById(orderId).ifPresentOrElse(
                 order -> {
                     if (order.changeStatus(status)) {
+                        orderMetrics.statusReached(status);
                         log.info("Заказ {}: статус {}", orderId, status);
                     } else {
                         log.info("Заказ {}: переход {} -> {} не разрешён, событие пропущено",

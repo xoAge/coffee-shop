@@ -24,4 +24,6 @@ public interface OutboxRepository extends JpaRepository<OutboxEvent, UUID> {
             for update skip locked
             """, nativeQuery = true)
     List<OutboxEvent> lockNextBatch();
+
+    long countBySentAtIsNull();
 }
