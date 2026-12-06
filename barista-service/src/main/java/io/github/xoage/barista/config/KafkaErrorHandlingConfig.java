@@ -1,11 +1,13 @@
 package io.github.xoage.barista.config;
 
+import io.github.xoage.barista.metrics.BaristaMetrics;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.common.TopicPartition;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.listener.ConsumerRecordRecoverer;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.util.backoff.FixedBackOff;
@@ -26,15 +28,20 @@ public class KafkaErrorHandlingConfig {
     }
 
     @Bean
-    public DefaultErrorHandler errorHandler(KafkaTemplate<String, Object> kafkaTemplate) {
-        // после неудачи - отправить сообщение в <исходный топик>.dlt, в ту же партицию
-        DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(kafkaTemplate,
+    public DefaultErrorHandler errorHandler(KafkaTemplate kafkaTemplate, BaristaMetrics metrics) {
+        // после неудачи - отправить сообщение в .dlt, в ту же партицию
+        DeadLetterPublishingRecoverer dltRecoverer = new DeadLetterPublishingRecoverer(kafkaTemplate,
                 (record, exception) -> new TopicPartition(record.topic() + ".dlt", record.partition()));
+
+        // считаем только после успешной отправки
+        ConsumerRecordRecoverer recoverer = (record, exception) -> {
+            dltRecoverer.accept(record, exception);
+            metrics.sentToDlt(record.topic());
+        };
 
         // 1 попытка + 2 повтора с паузой 1 секунда
         DefaultErrorHandler handler = new DefaultErrorHandler(recoverer, new FixedBackOff(1000L, 2L));
 
-        // ошибки в данных повторять бессмысленно - сразу в DLT
         handler.addNotRetryableExceptions(IllegalArgumentException.class);
 
         return handler;
